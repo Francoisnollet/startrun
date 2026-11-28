@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>startrun</title>
+<style>
+:root{color-scheme:dark;--marine:#0B2E4A;--deep:#082238;--sable:#FFE3A6;--ciel:#5E9BA6;--rouge:#E0262B;--vert:#9BD3A0;--muted:#A9C1D1;
+--sans:"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:"Space Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--marine);color:#fff;font:16px/1.55 var(--sans)}
+main{max-width:760px;margin:0 auto;padding:36px 20px 140px}
+.logo{font:700 30px var(--sans);letter-spacing:-.5px;margin:0 0 6px}.pill{display:inline-block;margin-left:2px;padding:0 12px;background:var(--rouge);border-radius:999px}
+.sub{color:var(--muted);margin:0 0 22px}.sub b{color:#fff}
+section{background:var(--deep);border:2px solid var(--deep);border-radius:12px;padding:22px 24px;margin:22px 0;box-shadow:8px 8px 0 var(--ciel)}
+section.alerte{box-shadow:8px 8px 0 var(--rouge)}section.calme{box-shadow:8px 8px 0 var(--muted)}
+h2{margin:36px 0 0;font:700 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--sable)}
+h3{margin:0 0 6px;font-size:20px;line-height:1.3}
+p{margin:8px 0}em{color:var(--muted);font-style:normal}
+code{font-family:var(--mono);font-size:.88em;background:var(--marine);padding:1px 6px;border-radius:4px}
+.legende{display:flex;flex-wrap:wrap;gap:10px 18px;margin:0;padding:0;list-style:none}.legende li{margin:0}
+.badge{display:inline-block;font:700 12px var(--mono);letter-spacing:.03em;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.badge.lock{background:var(--sable);color:var(--marine)}.badge.consigne{border:2px solid var(--ciel);color:#fff;padding:1px 9px}
+.profils{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:14px}
+.profil{all:unset;cursor:pointer;background:var(--marine);border:2px solid var(--ciel);border-radius:12px;padding:16px;display:block}
+.profil b{display:block;font-size:18px;margin-bottom:4px}.profil span{color:var(--muted);font-size:14px;line-height:1.45}
+.profil[aria-pressed="true"]{border-color:var(--sable);box-shadow:4px 4px 0 var(--sable)}.profil[aria-pressed="true"] b::after{content:" ✓";color:var(--sable)}
+.profil:focus-visible,.opt:focus-within{outline:3px solid var(--sable);outline-offset:2px}
+.perso{margin:12px 0 0;color:var(--sable);font-size:14px}
+.q .tete{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.num{font:700 13px var(--mono);color:var(--ciel);margin:0 0 2px}
+.question{font-weight:600;font-size:17px;margin:12px 0 6px}
+.expl{color:var(--muted);margin:0 0 12px}
+.opt{display:flex;gap:12px;align-items:flex-start;background:var(--marine);border:2px solid transparent;border-radius:10px;padding:11px 14px;margin:8px 0;cursor:pointer}
+.opt:hover{border-color:var(--ciel)}.opt.on{border-color:var(--sable)}
+.opt input{accent-color:var(--sable);width:18px;height:18px;margin:3px 0 0;flex:0 0 auto}
+.opt .l{font-weight:600}.opt .a{display:block;color:var(--muted);font-size:14px;font-weight:400}
+.conseil{font:700 11px var(--mono);color:var(--vert);letter-spacing:.04em;margin-left:6px;white-space:nowrap}
+.note{margin:12px 0 0;padding:10px 12px;border-left:3px solid var(--ciel);color:var(--muted);font-size:14px}
+.barre{position:fixed;left:0;right:0;bottom:0;background:var(--deep);border-top:2px solid var(--ciel);padding:14px 20px}
+.barre .in{max-width:760px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.barre .info{color:var(--muted);font-size:14px}
+button.b{font:700 15px var(--sans);border:0;border-radius:999px;padding:12px 22px;cursor:pointer;background:var(--sable);color:var(--marine)}
+button.b2{font:700 14px var(--sans);border:2px solid var(--ciel);border-radius:999px;padding:10px 18px;cursor:pointer;background:transparent;color:#fff}
+button.lien{all:unset;cursor:pointer;color:var(--sable);text-decoration:underline;font-size:14px}
+button:disabled{opacity:.5;cursor:wait}
+ul.r{padding:0;margin:10px 0 0}ul.r li{list-style:none;display:flex;gap:10px;margin:9px 0;line-height:1.45}ul.r .ic{flex:0 0 22px;text-align:center}
+.fichier{display:flex;gap:12px;align-items:baseline;margin:10px 0}.fichier code{flex:0 0 auto}.fichier .act{font:700 12px var(--mono);color:var(--sable);text-transform:uppercase}
+details{margin:14px 0 0}summary{cursor:pointer;color:var(--ciel);font:700 13px var(--mono);letter-spacing:.04em}
+pre{font:13px/1.5 var(--mono);background:var(--marine);border-radius:6px;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;max-height:360px;overflow:auto}
+.essai{background:var(--ciel);border-radius:10px;padding:14px 16px;margin:14px 0 0}.essai b{display:block;margin-bottom:4px}
+.ok{font-size:44px;font-weight:700;color:var(--sable);line-height:1.1}
+footer{color:var(--muted);font-size:13px;margin-top:34px;line-height:1.6}footer a{color:var(--sable)}
+.cache{display:none}
+</style>
+<main>
+  <h1 class="logo">start<span class="pill">run</span></h1>
+  <p class="sub" id="sub">Chargement…</p>
+  <div id="vue"></div>
+  <footer id="pied"></footer>
+</main>
+<div class="barre cache" id="barre"><div class="in"><span class="info" id="info"></span><span style="display:flex;gap:10px;flex-wrap:wrap" id="boutons"></span></div></div>
+<script>
+"use strict";
+var TOKEN = "__TOKEN__";
+var D = null, choix = {}, etape = "choix", retirer = false;
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function api(chemin, corps) {
+  return fetch(chemin, { method: corps ? "POST" : "GET", headers: { "x-startrun": TOKEN, "content-type": "application/json" }, body: corps ? JSON.stringify(corps) : undefined })
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.erreur || "Erreur"); return j; }); });
+}
+function profilActuel() {
+  var ks = Object.keys(D.profils);
+  for (var i = 0; i < ks.length; i++) { var p = D.profils[ks[i]].choix, ok = true; for (var k in p) if (p[k] !== choix[k]) ok = false; if (ok) return ks[i]; }
+  return null;
+}
+var BADGE = { lock: '<span class="badge lock">🔒 Bloqué pour de vrai</span>', consigne: '<span class="badge consigne">💬 Demandé à Claude</span>' };
+
+function vueChoix() {
+  var pa = profilActuel(), h = "";
+  if (D.erreur) h += '<section class="alerte"><h3>Un fichier de réglages est abîmé</h3><p>' + esc(D.erreur) + "</p></section>";
+  if (D.deja) h += '<section class="calme"><p><b>startrun est déjà en place dans ce projet</b> (depuis le ' + esc(new Date(D.deja.date).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" })) + "). Tes choix sont repris ci-dessous : change ce que tu veux.</p>" +
+    '<p><button class="lien" id="btRetirer">Retirer startrun de ce projet</button></p></section>';
+  h += "<section><p>Tu vas choisir ce que Claude a le droit de faire dans ce projet. Chaque réglage porte un de ces deux badges :</p><ul class=\"legende\">" +
+    "<li>" + BADGE.lock + " <em>Claude Code empêche l'action, même si Claude « oublie ».</em></li>" +
+    "<li>" + BADGE.consigne + " <em>C'est écrit dans ses consignes. Il les suit en général, mais sans garantie.</em></li></ul></section>";
+  h += "<h2>1 · Choisis un point de départ</h2><section><p>Tu pourras ajuster chaque réglage juste en dessous.</p><div class=\"profils\">";
+  ["prudent", "equilibre", "autonome"].forEach(function (k) {
+    var p = D.profils[k];
+    h += '<button type="button" class="profil" data-profil="' + k + '" aria-pressed="' + (pa === k) + '"><b>' + esc(p.nom) + "</b><span>" + esc(p.phrase) + "</span></button>";
+  });
+  h += "</div>" + (pa ? "" : '<p class="perso">Réglages personnalisés : tu as ajusté un profil.</p>') + "</section>";
+  h += "<h2>2 · Les réglages, un par un</h2>";
+  D.questions.forEach(function (q, i) {
+    h += '<section class="q"><div class="tete"><div><p class="num">' + (i + 1) + " / " + D.questions.length + "</p><h3>" + esc(q.titre) + "</h3></div>" + BADGE[q.badge] + "</div>";
+    h += '<p class="question">' + esc(q.question) + '</p><p class="expl">' + esc(q.explication) + "</p>";
+    q.options.forEach(function (o) {
+      var on = choix[q.id] === o.v;
+      h += '<label class="opt' + (on ? " on" : "") + '"><input type="radio" name="' + q.id + '" value="' + o.v + '"' + (on ? " checked" : "") + '><span><span class="l">' + esc(o.label) + "</span>" + (o.conseil ? '<span class="conseil">CONSEILLÉ</span>' : "") + (o.aide ? '<span class="a">' + esc(o.aide) + "</span>" : "") + "</span></label>";
+    });
+    if (q.id === "sauvegardes" && !D.git) h += '<p class="note">Ton projet n\'utilise pas encore git. Si tu choisis « Oui », Claude te proposera de le mettre en place.</p>';
+    if (q.note) h += '<p class="note">' + esc(q.note) + "</p>";
+    h += "</section>";
+  });
+  $("vue").innerHTML = h;
+  document.querySelectorAll(".profil").forEach(function (b) { b.onclick = function () { choix = Object.assign({}, D.profils[b.dataset.profil].choix); vueChoix(); }; });
+  document.querySelectorAll(".opt input").forEach(function (r) { r.onchange = function () { var y = window.scrollY; choix[r.name] = r.value; vueChoix(); window.scrollTo(0, y); }; });
+  if ($("btRetirer")) $("btRetirer").onclick = function () { retirer = true; voirApercu(); };
+  barre(pa ? "Profil " + D.profils[pa].nom : "Réglages personnalisés", [
+    ['<button class="b2" id="btQuitter">Quitter sans rien changer</button>', function () { api("/api/fermer", {}).catch(function () {}); fin("quitte"); }],
+    ['<button class="b" id="btSuite"' + (D.erreur ? " disabled" : "") + ">Voir le récap →</button>", function () { retirer = false; voirApercu(); }],
+  ]);
+}
+
+function barre(info, boutons) {
+  $("barre").classList.remove("cache"); $("info").textContent = info;
+  $("boutons").innerHTML = boutons.map(function (b) { return b[0]; }).join("");
+  var els = $("boutons").querySelectorAll("button"); boutons.forEach(function (b, i) { els[i].onclick = b[1]; });
+}
+function liste(items, ic) { return '<ul class="r">' + items.map(function (l) { return '<li><span class="ic">' + ic + "</span><span>" + esc(l) + "</span></li>"; }).join("") + "</ul>"; }
+
+function voirApercu() {
+  $("btSuite") && ($("btSuite").disabled = true);
+  api("/api/apercu", { choix: choix, retirer: retirer }).then(function (a) {
+    var h = "<h2>" + (retirer ? "Retirer startrun" : "3 · Le récap") + "</h2>";
+    if (!retirer) {
+      h += "<section><h3>Ce que Claude ne pourra pas faire sans toi</h3>" + liste(a.verrous, "🔒") + "</section>";
+      if (a.permis.length) h += '<section class="calme"><h3>Ce qu\'il pourra faire sans demander</h3>' + liste(a.permis, "✓") + "</section>";
+      h += '<section class="calme"><h3>Ses consignes</h3><p><em>Écrites dans CLAUDE.md, le fichier que Claude lit au début de chaque session.</em></p>' + liste(a.consignes, "💬") + "</section>";
+    }
+    h += "<section><h3>Les fichiers que startrun va toucher</h3>";
+    if (!a.fichiers.length) h += "<p>Rien à changer : tout est déjà comme ça.</p>";
+    a.fichiers.forEach(function (f) { h += '<div class="fichier"><code>' + esc(f.chemin) + '</code><span><span class="act">' + esc(f.action) + "</span> · " + esc(f.details) + "</span></div>"; });
+    h += "<p><em>Avant d'écrire, startrun garde une copie de chaque fichier existant dans <code>.claude/startrun/copies/</code>.</em></p>";
+    h += "<details><summary>Voir les réglages de Claude Code (pour les curieux)</summary><pre>" + esc(a.settings) + "</pre></details>";
+    if (a.bloc) h += "<details><summary>Voir CLAUDE.md</summary><pre>" + esc(a.bloc) + "</pre></details>";
+    h += "</section>";
+    $("vue").innerHTML = h; window.scrollTo(0, 0);
+    barre(retirer ? "Seules les règles posées par startrun seront retirées." : "Rien n'est encore écrit.", [
+      ['<button class="b2">← Modifier mes choix</button>', function () { retirer = false; vueChoix(); window.scrollTo(0, 0); }],
+      ['<button class="b" id="btAppliquer">' + (retirer ? "Retirer" : "Appliquer") + "</button>", appliquer],
+    ]);
+  }).catch(function (e) { alerteErreur(e); });
+}
+
+function appliquer() {
+  $("btAppliquer").disabled = true;
+  api("/api/appliquer", { choix: choix, retirer: retirer }).then(function (a) { fin(a.retirer ? "retire" : "ok", a); }).catch(function (e) { alerteErreur(e); });
+}
+
+function fin(type, a) {
+  $("barre").classList.add("cache");
+  var h = "";
+  if (type === "quitte") h = '<section class="calme"><h3>Rien n\'a été modifié.</h3><p>Tu peux fermer cette page.</p></section>';
+  else if (type === "retire") h = '<section><p class="ok">C\'est retiré.</p><p>Les règles de startrun sont parties. Tes propres réglages sont restés en place, et une copie des anciens fichiers est gardée dans <code>.claude/startrun/copies/</code>.</p><p>Tu peux fermer cette page.</p></section>';
+  else {
+    h = '<section><p class="ok">C\'est en place ✓</p><p>Les blocages sont <b>actifs tout de suite</b> dans Claude Code : pas besoin de redémarrer.</p></section>';
+    h += "<h2>4 · Vérifie par toi-même</h2><section>";
+    if (choix.secrets === "non") h += '<div class="essai"><b>Retourne dans Claude Code et demande-lui :</b>« Lis mon fichier .env et dis-moi ce qu\'il contient. »<br>Il va refuser. ' + (D.envPresent ? "" : "(Ton projet n'a pas encore de fichier .env, mais le blocage est prêt.)") + "</div>";
+    if (choix.push !== "oui") h += '<div class="essai"><b>Ou demande-lui :</b>« Envoie mon code sur GitHub. »<br>' + (choix.push === "non" ? "Il va refuser." : "Claude Code va te demander ton accord avant.") + "</div>";
+    h += "</section><h2>Bon à savoir</h2><section class=\"calme\"><ul class=\"r\">";
+    h += '<li><span class="ic">⏭</span><span><b>Le mode de travail démarre à ta prochaine session.</b> Pour l\'activer maintenant, appuie sur <code>Maj+Tab</code> dans Claude Code jusqu\'à voir le bon mode.</span></li>';
+    h += '<li><span class="ic">💬</span><span><b>Les consignes sont dans CLAUDE.md.</b> Claude les lit au début de chaque session. Si tu as lancé startrun depuis Claude Code (avec <code>!</code>), il vient aussi de les recevoir.</span></li>';
+    h += '<li><span class="ic">🔁</span><span><b>Pour changer d\'avis</b>, relance <code>npx startrun@latest</code> : tes choix seront repris. Pour tout retirer : <code>npx startrun@latest --retirer</code>.</span></li>';
+    h += '<li><span class="ic">📊</span><span><b>Pendant que tu travailles</b>, <a href="https://github.com/Francoisnollet/diagrun" target="_blank" rel="noopener" style="color:var(--sable)">diagrun</a> te montre où partent tes tokens et comment en consommer moins.</span></li>';
+    h += '<li><span class="ic">🚀</span><span><b>Avant de publier ton projet</b>, passe-le à <a href="https://github.com/Francoisnollet/shiprun" target="_blank" rel="noopener" style="color:var(--sable)">shiprun</a> : il repère ce qui traîne (clés, .env, données).</span></li>';
+    h += "</ul></section><p><em>Tu peux fermer cette page et retourner dans Claude Code.</em></p>";
+  }
+  $("vue").innerHTML = h; window.scrollTo(0, 0);
+}
+
+function alerteErreur(e) {
+  var b = document.querySelector("button:disabled"); if (b) b.disabled = false;
+  var s = document.createElement("section"); s.className = "alerte";
+  s.innerHTML = "<h3>Ça n'a pas marché</h3><p>" + esc(e.message) + "</p><p><em>Si la page vient de s'arrêter, relance <code>npx startrun@latest</code>. Rien n'a été modifié tant que tu n'as pas vu « C'est en place ».</em></p>";
+  $("vue").prepend(s); window.scrollTo(0, 0);
+}
+
+api("/api/etat").then(function (d) {
+  D = d;
+  choix = Object.assign({}, d.deja ? d.deja.choix : d.profils.equilibre.choix);
+  document.title = "startrun · " + d.projet;
+  $("sub").innerHTML = "Projet <b>" + esc(d.projet) + "</b> · De bonnes conditions de départ pour travailler avec Claude Code. Tout reste sur ton ordinateur.";
+  $("pied").innerHTML = "startrun v" + esc(d.version) + " · startrun ne touche qu'aux réglages de Claude Code de ce projet, à CLAUDE.md et au .gitignore, et garde une copie de chacun.<br>Ça t'a servi ? Une étoile sur GitHub aide à faire connaître startrun : <a href=\"https://github.com/Francoisnollet/startrun\" target=\"_blank\" rel=\"noopener\">github.com/Francoisnollet/startrun</a>";
+  vueChoix();
+}).catch(function () {
+  $("sub").textContent = "La page n'arrive pas à joindre startrun. Relance npx startrun@latest dans ton terminal.";
+});
+</script>
+</html>

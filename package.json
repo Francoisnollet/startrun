@@ -1,0 +1,39 @@
+{
+  "name": "startrun",
+  "version": "0.1.0",
+  "description": "Avant de travailler avec Claude Code, choisis ce qu'il a le droit de faire : lire tes mots de passe, envoyer ton code sur GitHub, supprimer des fichiers… Une seule commande, et tout reste sur ton ordinateur.",
+  "license": "MIT",
+  "author": "François Nollet",
+  "homepage": "https://github.com/Francoisnollet/startrun#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Francoisnollet/startrun.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Francoisnollet/startrun/issues"
+  },
+  "bin": {
+    "startrun": "cli.js"
+  },
+  "scripts": {
+    "start": "node cli.js",
+    "test": "node test/run.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "cli.js",
+    "guard.cjs",
+    "page.html"
+  ],
+  "keywords": [
+    "claude-code",
+    "vibe-coding",
+    "security",
+    "permissions",
+    "dotenv",
+    "hooks",
+    "claude-md"
+  ]
+}
