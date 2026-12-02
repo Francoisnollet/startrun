@@ -1,7 +1,8 @@
 // Tests de startrun : node test/run.js
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os"), assert = require("assert");
-const { execFileSync } = require("child_process");
+const http = require("http");
+const { execFileSync, spawn } = require("child_process");
 const CLI = path.join(__dirname, "..", "cli.js");
 const { decide } = require("../guard.cjs");
 let n = 0;
@@ -125,4 +126,21 @@ t("hors dépôt git : pas de .gitignore créé", () => {
   assert.ok(!fs.existsSync(path.join(p, ".gitignore")));
   assert.ok(settings(p).permissions.deny.includes("Read(.env)"));
 });
-console.log(`\n${n} tests réussis`);
+
+// ---------- La page locale ----------
+const get = (port, host) => new Promise((ok, ko) => http.get({ host: "127.0.0.1", port, path: "/", headers: { host } }, (r) => { r.resume(); ok(r.statusCode); }).on("error", ko));
+(async () => {
+  const srv = spawn(process.execPath, [CLI, "--path", projet(), "--no-open"], { stdio: ["ignore", "pipe", "inherit"] });
+  try {
+    const port = await new Promise((ok, ko) => {
+      let out = "";
+      srv.stdout.on("data", (c) => { out += c; const m = out.match(/127\.0\.0\.1:(\d+)\//); if (m) ok(Number(m[1])); });
+      srv.on("exit", () => ko(new Error("le serveur s'est arrêté avant de démarrer")));
+    });
+    assert.strictEqual(await get(port, `127.0.0.1:${port}`), 200);
+    assert.strictEqual(await get(port, `localhost:${port}`), 200);
+    for (const h of [`piege.example:${port}`, "127.0.0.1", `127.0.0.1.piege.example:${port}`]) assert.strictEqual(await get(port, h), 403, h);
+    n++; console.log("✓ page locale : refusée si l'adresse demandée n'est pas 127.0.0.1 ou localhost (DNS rebinding)");
+  } finally { srv.kill(); }
+  console.log(`\n${n} tests réussis`);
+})().catch((e) => { console.error(e); process.exit(1); });
