@@ -385,6 +385,10 @@ function serveur(P) {
   const srv = http.createServer((req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
     const json = (code, obj) => { res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }); res.end(JSON.stringify(obj)); };
+    // Seules les adresses locales sont acceptées : un site piégé qui ferait pointer son propre nom vers 127.0.0.1
+    // (« DNS rebinding ») ne peut ni lire la page, donc le jeton, ni appeler l'API.
+    const hote = String(req.headers.host || "").toLowerCase(), port = srv.address().port;
+    if (hote !== `127.0.0.1:${port}` && hote !== `localhost:${port}`) return json(403, { erreur: "Accès refusé." });
     if (req.method === "GET" && url.pathname === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'" });
       return res.end(page);
