@@ -1,6 +1,6 @@
 {
   "name": "startrun",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Avant de travailler avec Claude Code, choisis ce qu'il a le droit de faire : lire tes mots de passe, envoyer ton code sur GitHub, supprimer des fichiers… Une seule commande, et tout reste sur ton ordinateur.",
   "license": "MIT",
   "author": "François Nollet",

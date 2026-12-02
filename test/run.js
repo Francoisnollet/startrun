@@ -13,7 +13,8 @@ const projet = (prep) => {
   if (prep) prep(d);
   return d;
 };
-const run = (d, ...a) => execFileSync(process.execPath, [CLI, "--path", d, ...a], { encoding: "utf8" });
+const run = (d, ...a) => execFileSync(process.execPath, [CLI, "--path", d, ...a], { encoding: "utf8", env: { ...process.env, STARTRUN_PLATFORM: "darwin" } });
+const runWin = (d, ...a) => execFileSync(process.execPath, [CLI, "--path", d, ...a], { encoding: "utf8", env: { ...process.env, STARTRUN_PLATFORM: "win32" } });
 const settings = (d) => JSON.parse(fs.readFileSync(path.join(d, ".claude", "settings.local.json"), "utf8"));
 const md = (d) => fs.readFileSync(path.join(d, "CLAUDE.md"), "utf8");
 
@@ -125,6 +126,34 @@ t("hors dépôt git : pas de .gitignore créé", () => {
   run(p, "--profil", "equilibre");
   assert.ok(!fs.existsSync(path.join(p, ".gitignore")));
   assert.ok(settings(p).permissions.deny.includes("Read(.env)"));
+});
+t("protection renforcée : activée et verrouillée sur Mac/Linux", () => {
+  const p = projet();
+  run(p, "--profil", "equilibre");
+  assert.deepStrictEqual(settings(p).sandbox, { enabled: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false });
+  run(p, "--profil", "autonome");
+  assert.strictEqual(settings(p).sandbox, undefined);
+});
+t("protection renforcée : jamais écrite sous Windows, et le profil reste reconnu", () => {
+  const p = projet();
+  const out = runWin(p, "--profil", "prudent");
+  assert.strictEqual(settings(p).sandbox, undefined);
+  assert.ok(out.includes("profil Prudent"));
+});
+t("protection renforcée : les réglages sandbox de l'utilisateur sont gardés et restaurés", () => {
+  const avant = { sandbox: { enabled: false, network: { allowedDomains: ["registry.npmjs.org"] } } };
+  const p = projet((x) => { fs.mkdirSync(path.join(x, ".claude")); fs.writeFileSync(path.join(x, ".claude", "settings.local.json"), JSON.stringify(avant)); });
+  run(p, "--profil", "prudent");
+  const s = settings(p).sandbox;
+  assert.strictEqual(s.enabled, true);
+  assert.deepStrictEqual(s.network, { allowedDomains: ["registry.npmjs.org"] });
+  run(p, "--retirer");
+  assert.deepStrictEqual(settings(p), avant);
+});
+t("conseil clés de test présent dans les consignes", () => {
+  const p = projet();
+  run(p, "--profil", "equilibre");
+  assert.ok(md(p).includes("clés de test"));
 });
 
 // ---------- La page locale ----------

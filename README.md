@@ -50,6 +50,7 @@ Chaque réglage porte un badge :
 | 🔒 | Ajouter des outils (paquets) | Il demande · Oui (au projet ; pour tout l'ordinateur, il demande toujours) |
 | 🔒 | Aller sur internet | Il demande · Oui |
 | 🔒 | Rester dans le dossier du projet | Oui · Non |
+| 🔒 | Protection renforcée par ton ordinateur (Mac, Linux, WSL2) | Oui · Non |
 | 💬 | Expliquer avec des mots simples | Oui · Non |
 
 Les trois profils :
@@ -65,6 +66,7 @@ Les trois profils :
 | Ajouter des outils | Il demande | Il demande | Librement |
 | Internet | Il demande | Librement | Librement |
 | Rester dans le projet | Oui | Oui | Oui |
+| Protection renforcée | Oui | Oui | Non |
 | Mots simples | Oui | Oui | Non |
 
 ## Ce que startrun écrit
@@ -90,6 +92,7 @@ Il surveille aussi les commandes qui effacent du travail pas encore sauvegardé 
 - **Le mode de travail** (plan, fichier par fichier, librement) s'applique à partir de ta prochaine session. Pour la session en cours : `Maj+Tab` dans Claude Code.
 - **Les consignes** sont lues par Claude au début de chaque session. Si tu lances startrun depuis Claude Code avec `!`, il les reçoit aussi tout de suite.
 - **Le blocage « rester dans le projet »** demande Claude Code 2.1.257 ou plus récent. Sur une version plus ancienne, la consigne reste écrite.
+- **La protection renforcée** utilise le *sandbox* de Claude Code : c'est le système de ton ordinateur qui empêche les programmes lancés par Claude de lire tes secrets ou d'écrire hors du projet, quelle que soit la commande. Elle démarre à ta prochaine session, et Claude Code te demande ton accord la première fois qu'un programme veut joindre un nouveau site internet. Elle n'existe pas sous Windows classique (utilise WSL2). Sous Linux, il faut `bubblewrap` et `socat` : la page te prévient s'ils manquent.
 - **Le garde** utilise Node.js à l'endroit où il était installé quand tu as lancé startrun. Si tu réinstalles Node ailleurs, relance startrun.
 
 ## Changer d'avis
@@ -103,7 +106,8 @@ Sans ouvrir la page : `npx startrun@latest --profil prudent` (ou `equilibre`, `a
 
 ## Ce que startrun ne fait pas
 
-- **Ce n'est pas une cage.** Ce sont de bonnes conditions de départ. Un programme qui veut vraiment contourner une règle de commande trouve souvent un chemin : pour une isolation complète, regarde le *sandbox* de Claude Code.
+- **Ce n'est pas une cage.** Ce sont de bonnes conditions de départ. Le garde lit le texte des commandes : un script que Claude écrit dans un fichier puis lance, ou un nom de fichier reconstruit morceau par morceau, peut passer à côté. La protection renforcée (Mac, Linux, WSL2) ferme cette porte au niveau du système.
+- **La meilleure protection reste de ne garder que des clés de test dans ton dossier.** Tes vraies clés restent dans Vercel, Supabase ou ton hébergeur : ce qui n'est pas sur ton ordinateur ne peut pas fuiter.
 - **Il ne vérifie pas ton projet avant publication.** Pour ça, il y a [shiprun](https://github.com/Francoisnollet/shiprun) : il repère ce qui traîne (clés, `.env`, données) avant que tu publies.
 
 ## La famille -run

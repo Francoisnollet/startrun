@@ -19,6 +19,7 @@ const QUESTIONS = [
     id: "secrets", badge: "lock", titre: "Tes mots de passe et codes secrets",
     question: "Claude peut-il ouvrir les fichiers où sont rangés tes mots de passe et codes d'accès ?",
     explication: "Ton projet contient souvent un fichier caché (souvent appelé .env) avec les codes qui donnent accès à tes services : ta base de données, ton paiement en ligne, ton compte d'IA… Si Claude l'ouvre, ces codes passent dans la conversation. Avec « Non », il ne peut ni l'ouvrir ni le modifier : c'est toi qui y mets les codes.",
+    note: "Le plus sûr reste de ne garder dans ce dossier que des clés de test. Tes vraies clés (celles de ton site en ligne) restent dans Vercel, Supabase ou ton hébergeur : ce qui n'est pas sur ton ordinateur ne peut pas fuiter.",
     options: [
       { v: "non", label: "Non, jamais", conseil: true },
       { v: "oui", label: "Oui" },
@@ -102,6 +103,16 @@ const QUESTIONS = [
     ],
   },
   {
+    id: "sandbox", badge: "lock", titre: "La protection renforcée",
+    question: "Veux-tu ajouter une protection par ton ordinateur lui-même ?",
+    explication: "Les réglages ci-dessus surveillent ce que Claude demande et ce qu'il tape. Avec la protection renforcée, c'est ton ordinateur qui enferme les programmes lancés par Claude : ils ne peuvent ni lire tes codes secrets, ni écrire en dehors du projet, même par un chemin détourné. Contrepartie : la première fois qu'un programme veut aller sur un site internet (par exemple pour télécharger un outil), Claude Code te demande ton accord pour ce site.",
+    note: "S'applique à partir de ta prochaine session Claude Code. Disponible sur Mac, Linux et WSL2, pas sous Windows classique.",
+    options: [
+      { v: "oui", label: "Oui", conseil: true },
+      { v: "non", label: "Non" },
+    ],
+  },
+  {
     id: "simple", badge: "consigne", titre: "Ta façon de travailler avec lui",
     question: "Claude doit-il t'expliquer ce qu'il fait avec des mots simples ?",
     explication: "Pratique si tu débutes : il évite le jargon et dit ce que chaque étape change concrètement.",
@@ -112,20 +123,28 @@ const QUESTIONS = [
   },
 ];
 const PROFILS = {
-  prudent: { nom: "Prudent", phrase: "Claude te présente son plan et attend ton feu vert avant chaque changement.", choix: { secrets: "non", sauvegardes: "demande", push: "non", mode: "plan", supprimer: "demande", bdd: "demande", outils: "demande", internet: "demande", projet: "oui", simple: "oui" } },
-  equilibre: { nom: "Équilibré", phrase: "Claude avance, mais te demande avant chaque modification et chaque action importante.", choix: { secrets: "non", sauvegardes: "oui", push: "demande", mode: "default", supprimer: "demande", bdd: "demande", outils: "demande", internet: "oui", projet: "oui", simple: "oui" } },
-  autonome: { nom: "Autonome", phrase: "Claude modifie librement et tu relis après. Les actions risquées restent sous ton contrôle.", choix: { secrets: "non", sauvegardes: "oui", push: "demande", mode: "acceptEdits", supprimer: "demande", bdd: "demande", outils: "oui", internet: "oui", projet: "oui", simple: "non" } },
+  prudent: { nom: "Prudent", phrase: "Claude te présente son plan et attend ton feu vert avant chaque changement.", choix: { secrets: "non", sauvegardes: "demande", push: "non", mode: "plan", supprimer: "demande", bdd: "demande", outils: "demande", internet: "demande", projet: "oui", sandbox: "oui", simple: "oui" } },
+  equilibre: { nom: "Équilibré", phrase: "Claude avance, mais te demande avant chaque modification et chaque action importante.", choix: { secrets: "non", sauvegardes: "oui", push: "demande", mode: "default", supprimer: "demande", bdd: "demande", outils: "demande", internet: "oui", projet: "oui", sandbox: "oui", simple: "oui" } },
+  autonome: { nom: "Autonome", phrase: "Claude modifie librement et tu relis après. Les actions risquées restent sous ton contrôle.", choix: { secrets: "non", sauvegardes: "oui", push: "demande", mode: "acceptEdits", supprimer: "demande", bdd: "demande", outils: "oui", internet: "oui", projet: "oui", sandbox: "non", simple: "non" } },
 };
 
+// Le sandbox de Claude Code fonctionne sur macOS, Linux et WSL2, pas sous Windows natif.
+const plateforme = () => process.env.STARTRUN_PLATFORM || process.platform;
+const sandboxDispo = () => plateforme() !== "win32";
+function sandboxManque() {
+  if (plateforme() !== "linux" || process.env.STARTRUN_PLATFORM) return [];
+  return ["bwrap", "socat"].filter((c) => { try { execFileSync("sh", ["-c", `command -v ${c}`], { stdio: "ignore" }); return false; } catch { return true; } });
+}
 function valider(choix) {
   const out = {};
   for (const q of QUESTIONS) {
     const v = choix && choix[q.id];
     out[q.id] = q.options.some((o) => o.v === v) ? v : PROFILS.equilibre.choix[q.id];
   }
+  if (!sandboxDispo()) out.sandbox = "non";
   return out;
 }
-const profilDe = (c) => Object.keys(PROFILS).find((k) => QUESTIONS.every((q) => PROFILS[k].choix[q.id] === c[q.id])) || null;
+const profilDe = (c) => Object.keys(PROFILS).find((k) => QUESTIONS.every((q) => (q.id === "sandbox" && !sandboxDispo()) || PROFILS[k].choix[q.id] === c[q.id])) || null;
 
 // ---------- Des choix aux règles ----------
 const BASH = (c) => `Bash(${c})`;
@@ -139,7 +158,7 @@ function regles(choix) {
       "Edit(.env)", "Edit(.env.*)", "Edit(*.pem)", "Edit(*.key)", "Edit(!.env.example)", "Edit(!.env.sample)", "Edit(!.env.template)");
     garde.secrets = "deny";
     verrous.push("Claude ne peut ni ouvrir ni modifier tes fichiers de codes secrets (.env, clés .pem et .key), même par une commande du terminal. Les fichiers d'exemple (.env.example) restent lisibles.");
-    consignes.push("N'ouvre pas, n'affiche pas et ne modifie pas les fichiers .env* ni les clés (.pem, .key). Si tu as besoin d'une valeur, dis-moi le nom de la variable : c'est moi qui la mets dans le fichier.");
+    consignes.push("N'ouvre pas, n'affiche pas et ne modifie pas les fichiers .env* ni les clés (.pem, .key). Si tu as besoin d'une valeur, dis-moi le nom de la variable : c'est moi qui la mets dans le fichier. Quand on prépare des variables d'environnement, rappelle-moi de ne garder ici que des clés de test.");
   }
   if (c.sauvegardes === "oui") {
     allow.push(BASH("git add *"), BASH("git commit *"));
@@ -210,6 +229,11 @@ function regles(choix) {
     verrous.push("Claude ne peut pas lire les fichiers en dehors de ce projet.");
     consignes.push("Reste dans le dossier de ce projet : ne lis et ne modifie rien en dehors.");
   }
+  let sandbox = null;
+  if (c.sandbox === "oui") {
+    sandbox = { enabled: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false };
+    verrous.push("Ton ordinateur enferme les programmes lancés par Claude : ils ne peuvent ni lire tes codes secrets, ni écrire hors du projet, même par un chemin détourné. Claude Code te demande avant chaque nouveau site internet (à partir de ta prochaine session).");
+  }
   if (c.simple === "oui") consignes.push("Explique ce que tu fais avec des mots simples, sans jargon. Si un terme technique est indispensable, explique-le en une phrase. Dis-moi ce que chaque étape change concrètement pour moi.");
   consignes.push("Avant de me dire que c'est fini, vérifie que ça marche : lance l'appli ou les tests, et dis-moi ce que tu as vérifié.");
   // Le socle : Claude ne peut pas modifier lui-même les règles posées par startrun.
@@ -218,7 +242,7 @@ function regles(choix) {
   verrous.push("Claude ne peut pas modifier ces règles lui-même : toi seul peux les changer, avec startrun.");
   consignes.push("Certaines actions sont bloquées ou soumises à mon accord dans ce projet. Si une action est refusée, ne cherche pas à la contourner (autre commande, autre outil) : explique-moi ce que tu voulais faire et laisse-moi décider.");
 
-  return { choix: c, allow, ask, deny, garde, defaultMode, block, verrous, permis, consignes };
+  return { choix: c, allow, ask, deny, garde, defaultMode, block, sandbox, verrous, permis, consignes };
 }
 
 // ---------- Fichiers du projet ----------
@@ -258,7 +282,8 @@ function preparer(P, choix, retirer = false) {
   const R = regles(choix), etat = lireEtat(P), S = lireSettings(P);
   if (S.erreur) return { erreur: S.erreur };
   const s = JSON.parse(JSON.stringify(S.data));
-  const avant = etat && etat.avant ? etat.avant : { defaultMode: s.permissions && s.permissions.defaultMode, block: s.permissions && s.permissions.blockReadsOutsideWorkingDirectories };
+  const avant = etat && etat.avant ? { ...etat.avant } : { defaultMode: s.permissions && s.permissions.defaultMode, block: s.permissions && s.permissions.blockReadsOutsideWorkingDirectories };
+  if (!("sandbox" in avant)) avant.sandbox = s.sandbox === undefined ? null : JSON.parse(JSON.stringify(s.sandbox));
   const anciens = (etat && etat.ajoute) || { allow: [], ask: [], deny: [] };
   s.permissions = s.permissions && typeof s.permissions === "object" ? s.permissions : {};
   const ajoute = { allow: [], ask: [], deny: [] };
@@ -274,6 +299,10 @@ function preparer(P, choix, retirer = false) {
     if (R.block) s.permissions.blockReadsOutsideWorkingDirectories = true; else remettre("blockReadsOutsideWorkingDirectories", avant.block);
   }
   if (!Object.keys(s.permissions).length) delete s.permissions;
+  // La protection renforcée (sandbox) : on part toujours des réglages d'origine de l'utilisateur.
+  if (!retirer && R.sandbox) s.sandbox = { ...(avant.sandbox && typeof avant.sandbox === "object" ? avant.sandbox : {}), ...R.sandbox };
+  else if (avant.sandbox === null || avant.sandbox === undefined) delete s.sandbox;
+  else s.sandbox = avant.sandbox;
   // Le garde (hook) : on retire l'ancien, on remet le nouveau s'il y a quelque chose à surveiller.
   const hooks = s.hooks && typeof s.hooks === "object" ? s.hooks : {};
   let pre = (Array.isArray(hooks.PreToolUse) ? hooks.PreToolUse : [])
@@ -374,6 +403,7 @@ function etatPourPage(P) {
     questions: QUESTIONS, profils: PROFILS,
     deja: e ? { date: e.date, profil: e.profil, choix: valider(e.choix) } : null,
     erreur: S.erreur || null,
+    sandboxDispo: sandboxDispo(), sandboxManque: sandboxManque(),
     envPresent: (() => { try { return fs.readdirSync(P.root).some((f) => /^\.env(\.|$)/.test(f) && !/example|sample|template/i.test(f)); } catch { return false; } })(),
   };
 }

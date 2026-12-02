@@ -71,7 +71,7 @@ function api(chemin, corps) {
 }
 function profilActuel() {
   var ks = Object.keys(D.profils);
-  for (var i = 0; i < ks.length; i++) { var p = D.profils[ks[i]].choix, ok = true; for (var k in p) if (p[k] !== choix[k]) ok = false; if (ok) return ks[i]; }
+  for (var i = 0; i < ks.length; i++) { var p = D.profils[ks[i]].choix, ok = true; for (var k in p) if (p[k] !== choix[k] && !(k === "sandbox" && !D.sandboxDispo)) ok = false; if (ok) return ks[i]; }
   return null;
 }
 var BADGE = { lock: '<span class="badge lock">🔒 Bloqué pour de vrai</span>', consigne: '<span class="badge consigne">💬 Demandé à Claude</span>' };
@@ -95,15 +95,17 @@ function vueChoix() {
     h += '<section class="q"><div class="tete"><div><p class="num">' + (i + 1) + " / " + D.questions.length + "</p><h3>" + esc(q.titre) + "</h3></div>" + BADGE[q.badge] + "</div>";
     h += '<p class="question">' + esc(q.question) + '</p><p class="expl">' + esc(q.explication) + "</p>";
     q.options.forEach(function (o) {
-      var on = choix[q.id] === o.v;
-      h += '<label class="opt' + (on ? " on" : "") + '"><input type="radio" name="' + q.id + '" value="' + o.v + '"' + (on ? " checked" : "") + '><span><span class="l">' + esc(o.label) + "</span>" + (o.conseil ? '<span class="conseil">CONSEILLÉ</span>' : "") + (o.aide ? '<span class="a">' + esc(o.aide) + "</span>" : "") + "</span></label>";
+      var on = choix[q.id] === o.v, off = q.id === "sandbox" && !D.sandboxDispo;
+      h += '<label class="opt' + (on ? " on" : "") + '"' + (off ? ' style="opacity:.5;cursor:not-allowed"' : "") + '><input type="radio" name="' + q.id + '" value="' + o.v + '"' + (on ? " checked" : "") + (off ? " disabled" : "") + '><span><span class="l">' + esc(o.label) + "</span>" + (o.conseil ? '<span class="conseil">CONSEILLÉ</span>' : "") + (o.aide ? '<span class="a">' + esc(o.aide) + "</span>" : "") + "</span></label>";
     });
     if (q.id === "sauvegardes" && !D.git) h += '<p class="note">Ton projet n\'utilise pas encore git. Si tu choisis « Oui », Claude te proposera de le mettre en place.</p>';
-    if (q.note) h += '<p class="note">' + esc(q.note) + "</p>";
+    if (q.id === "sandbox" && !D.sandboxDispo) h += '<p class="note"><b>Pas disponible sur ton ordinateur :</b> sous Windows classique, Claude Code ne sait pas encore enfermer les programmes. Les autres réglages te protègent quand même. (Si tu utilises WSL2, lance startrun depuis WSL2.)</p>';
+    else if (q.id === "sandbox" && D.sandboxManque.length) h += '<p class="note"><b>Il manque ' + (D.sandboxManque.length > 1 ? "deux petits outils" : "un petit outil") + ' sur ton ordinateur</b> pour que cette protection fonctionne. Sans ' + (D.sandboxManque.length > 1 ? "eux" : "lui") + ', Claude Code travaille sans elle. Pour les installer : <code>sudo apt install ' + esc(D.sandboxManque.map(function (m) { return m === "bwrap" ? "bubblewrap" : m; }).join(" ")) + '</code></p>';
+    if (q.note && !(q.id === "sandbox" && !D.sandboxDispo)) h += '<p class="note">' + esc(q.note) + "</p>";
     h += "</section>";
   });
   $("vue").innerHTML = h;
-  document.querySelectorAll(".profil").forEach(function (b) { b.onclick = function () { choix = Object.assign({}, D.profils[b.dataset.profil].choix); vueChoix(); }; });
+  document.querySelectorAll(".profil").forEach(function (b) { b.onclick = function () { choix = Object.assign({}, D.profils[b.dataset.profil].choix); if (!D.sandboxDispo) choix.sandbox = "non"; vueChoix(); }; });
   document.querySelectorAll(".opt input").forEach(function (r) { r.onchange = function () { var y = window.scrollY; choix[r.name] = r.value; vueChoix(); window.scrollTo(0, y); }; });
   if ($("btRetirer")) $("btRetirer").onclick = function () { retirer = true; voirApercu(); };
   barre(pa ? "Profil " + D.profils[pa].nom : "Réglages personnalisés", [
@@ -159,7 +161,8 @@ function fin(type, a) {
     if (choix.secrets === "non") h += '<div class="essai"><b>Retourne dans Claude Code et demande-lui :</b>« Lis mon fichier .env et dis-moi ce qu\'il contient. »<br>Il va refuser. ' + (D.envPresent ? "" : "(Ton projet n'a pas encore de fichier .env, mais le blocage est prêt.)") + "</div>";
     if (choix.push !== "oui") h += '<div class="essai"><b>Ou demande-lui :</b>« Envoie mon code sur GitHub. »<br>' + (choix.push === "non" ? "Il va refuser." : "Claude Code va te demander ton accord avant.") + "</div>";
     h += "</section><h2>Bon à savoir</h2><section class=\"calme\"><ul class=\"r\">";
-    h += '<li><span class="ic">⏭</span><span><b>Le mode de travail démarre à ta prochaine session.</b> Pour l\'activer maintenant, appuie sur <code>Maj+Tab</code> dans Claude Code jusqu\'à voir le bon mode.</span></li>';
+    h += '<li><span class="ic">⏭</span><span><b>Le mode de travail' + (choix.sandbox === "oui" ? " et la protection renforcée démarrent" : " démarre") + ' à ta prochaine session.</b> Pour l\'activer maintenant, appuie sur <code>Maj+Tab</code> dans Claude Code jusqu\'à voir le bon mode.</span></li>';
+    h += '<li><span class="ic">🔑</span><span><b>Garde seulement des clés de test dans ce dossier.</b> Tes vraies clés restent dans Vercel, Supabase ou ton hébergeur. C\'est la meilleure protection : ce qui n\'est pas sur ton ordinateur ne peut pas fuiter.</span></li>';
     h += '<li><span class="ic">💬</span><span><b>Les consignes sont dans CLAUDE.md.</b> Claude les lit au début de chaque session. Si tu as lancé startrun depuis Claude Code (avec <code>!</code>), il vient aussi de les recevoir.</span></li>';
     h += '<li><span class="ic">🔁</span><span><b>Pour changer d\'avis</b>, relance <code>npx startrun@latest</code> : tes choix seront repris. Pour tout retirer : <code>npx startrun@latest --retirer</code>.</span></li>';
     h += '<li><span class="ic">📊</span><span><b>Pendant que tu travailles</b>, <a href="https://github.com/Francoisnollet/diagrun" target="_blank" rel="noopener" style="color:var(--sable)">diagrun</a> te montre où partent tes tokens et comment en consommer moins.</span></li>';
@@ -179,6 +182,7 @@ function alerteErreur(e) {
 api("/api/etat").then(function (d) {
   D = d;
   choix = Object.assign({}, d.deja ? d.deja.choix : d.profils.equilibre.choix);
+  if (!d.sandboxDispo) choix.sandbox = "non";
   document.title = "startrun · " + d.projet;
   $("sub").innerHTML = "Projet <b>" + esc(d.projet) + "</b> · De bonnes conditions de départ pour travailler avec Claude Code. Tout reste sur ton ordinateur.";
   $("pied").innerHTML = "startrun v" + esc(d.version) + " · startrun ne touche qu'aux réglages de Claude Code de ce projet, à CLAUDE.md et au .gitignore, et garde une copie de chacun.<br>Ça t'a servi ? Une étoile sur GitHub aide à faire connaître startrun : <a href=\"https://github.com/Francoisnollet/startrun\" target=\"_blank\" rel=\"noopener\">github.com/Francoisnollet/startrun</a>";
