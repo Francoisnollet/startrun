@@ -130,7 +130,14 @@ t("hors dépôt git : pas de .gitignore créé", () => {
 t("protection renforcée : activée et verrouillée sur Mac/Linux", () => {
   const p = projet();
   run(p, "--profil", "equilibre");
-  assert.deepStrictEqual(settings(p).sandbox, { enabled: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false });
+  assert.deepStrictEqual(settings(p).sandbox, {
+    enabled: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false,
+    filesystem: {
+      denyRead: ["**/.env", "**/.env.*", "**/*.pem", "**/*.key"],
+      denyWrite: ["**/.env", "**/.env.*", "**/*.pem", "**/*.key"],
+      allowRead: ["**/.env.example", "**/.env.sample", "**/.env.template"],
+    },
+  });
   run(p, "--profil", "autonome");
   assert.strictEqual(settings(p).sandbox, undefined);
 });
@@ -147,6 +154,18 @@ t("protection renforcée : les réglages sandbox de l'utilisateur sont gardés e
   const s = settings(p).sandbox;
   assert.strictEqual(s.enabled, true);
   assert.deepStrictEqual(s.network, { allowedDomains: ["registry.npmjs.org"] });
+  run(p, "--retirer");
+  assert.deepStrictEqual(settings(p), avant);
+});
+t("protection renforcée : les chemins interdits de l'utilisateur sont gardés, sans doublon, et restaurés", () => {
+  const avant = { sandbox: { filesystem: { denyRead: ["~/.aws", "**/.env"], allowWrite: ["/tmp/build"] } } };
+  const p = projet((x) => { fs.mkdirSync(path.join(x, ".claude")); fs.writeFileSync(path.join(x, ".claude", "settings.local.json"), JSON.stringify(avant)); });
+  run(p, "--profil", "equilibre");
+  const f = settings(p).sandbox.filesystem;
+  assert.deepStrictEqual(f.denyRead, ["~/.aws", "**/.env", "**/.env.*", "**/*.pem", "**/*.key"]);
+  assert.deepStrictEqual(f.allowWrite, ["/tmp/build"]);
+  run(p, "--profil", "prudent");
+  assert.deepStrictEqual(settings(p).sandbox.filesystem.denyRead, ["~/.aws", "**/.env", "**/.env.*", "**/*.pem", "**/*.key"]);
   run(p, "--retirer");
   assert.deepStrictEqual(settings(p), avant);
 });

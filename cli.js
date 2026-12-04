@@ -232,6 +232,13 @@ function regles(choix) {
   let sandbox = null;
   if (c.sandbox === "oui") {
     sandbox = { enabled: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false };
+    // Les règles Read(.env)… ne protègent dans le sandbox que la racine du projet : un apps/web/.env restait lisible
+    // et modifiable par une commande. Les chemins en **/ couvrent tous les sous-dossiers ; allowRead garde les exemples lisibles.
+    if (c.secrets === "non") sandbox.filesystem = {
+      denyRead: ["**/.env", "**/.env.*", "**/*.pem", "**/*.key"],
+      denyWrite: ["**/.env", "**/.env.*", "**/*.pem", "**/*.key"],
+      allowRead: ["**/.env.example", "**/.env.sample", "**/.env.template"],
+    };
     verrous.push("Ton ordinateur enferme les programmes lancés par Claude : ils ne peuvent ni lire tes codes secrets, ni écrire hors du projet, même par un chemin détourné. Claude Code te demande avant chaque nouveau site internet (à partir de ta prochaine session).");
   }
   if (c.simple === "oui") consignes.push("Explique ce que tu fais avec des mots simples, sans jargon. Si un terme technique est indispensable, explique-le en une phrase. Dis-moi ce que chaque étape change concrètement pour moi.");
@@ -300,7 +307,16 @@ function preparer(P, choix, retirer = false) {
   }
   if (!Object.keys(s.permissions).length) delete s.permissions;
   // La protection renforcée (sandbox) : on part toujours des réglages d'origine de l'utilisateur.
-  if (!retirer && R.sandbox) s.sandbox = { ...(avant.sandbox && typeof avant.sandbox === "object" ? avant.sandbox : {}), ...R.sandbox };
+  if (!retirer && R.sandbox) {
+    const base = avant.sandbox && typeof avant.sandbox === "object" ? JSON.parse(JSON.stringify(avant.sandbox)) : {};
+    s.sandbox = { ...base, ...R.sandbox };
+    // Les listes de chemins de l'utilisateur sont gardées : on ajoute les nôtres à la suite.
+    if (R.sandbox.filesystem) {
+      const fsBase = base.filesystem && typeof base.filesystem === "object" ? base.filesystem : {};
+      s.sandbox.filesystem = { ...fsBase };
+      for (const [k, v] of Object.entries(R.sandbox.filesystem)) s.sandbox.filesystem[k] = [...new Set([...(Array.isArray(fsBase[k]) ? fsBase[k] : []), ...v])];
+    }
+  }
   else if (avant.sandbox === null || avant.sandbox === undefined) delete s.sandbox;
   else s.sandbox = avant.sandbox;
   // Le garde (hook) : on retire l'ancien, on remet le nouveau s'il y a quelque chose à surveiller.
