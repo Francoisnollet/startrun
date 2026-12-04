@@ -105,8 +105,8 @@ const QUESTIONS = [
   {
     id: "sandbox", badge: "lock", titre: "La protection renforcée",
     question: "Veux-tu ajouter une protection par ton ordinateur lui-même ?",
-    explication: "Les réglages ci-dessus surveillent ce que Claude demande et ce qu'il tape. Avec la protection renforcée, c'est ton ordinateur qui enferme les programmes lancés par Claude : ils ne peuvent ni lire tes codes secrets, ni écrire en dehors du projet, même par un chemin détourné. Contrepartie : la première fois qu'un programme veut aller sur un site internet (par exemple pour télécharger un outil), Claude Code te demande ton accord pour ce site.",
-    note: "S'applique à partir de ta prochaine session Claude Code. Disponible sur Mac, Linux et WSL2, pas sous Windows classique.",
+    explication: "Les réglages ci-dessus surveillent ce que Claude demande et ce qu'il tape. Avec la protection renforcée, c'est ton ordinateur qui enferme les programmes lancés par Claude : ils ne peuvent pas écrire en dehors du projet et, si tu as bloqué tes codes secrets plus haut, ils ne peuvent ni lire ni modifier tes fichiers .env, .pem et .key, dans aucun dossier du projet, même par un chemin détourné. Contrepartie : la première fois qu'un programme veut aller sur un site internet (par exemple pour télécharger un outil), Claude Code te demande ton accord pour ce site.",
+    note: "S'applique à partir de ta prochaine session Claude Code (version 2.1.83 ou plus récente). Disponible sur Mac, Linux et WSL2, pas sous Windows classique. Si la protection ne peut pas démarrer, Claude Code refuse de se lancer au lieu de travailler sans elle.",
     options: [
       { v: "oui", label: "Oui", conseil: true },
       { v: "non", label: "Non" },
@@ -231,8 +231,18 @@ function regles(choix) {
   }
   let sandbox = null;
   if (c.sandbox === "oui") {
-    sandbox = { enabled: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false };
-    verrous.push("Ton ordinateur enferme les programmes lancés par Claude : ils ne peuvent ni lire tes codes secrets, ni écrire hors du projet, même par un chemin détourné. Claude Code te demande avant chaque nouveau site internet (à partir de ta prochaine session).");
+    // failIfUnavailable : sans lui, si le sandbox ne peut pas démarrer (outil manquant), Claude Code lance les commandes
+    // sans protection et sans le dire. Avec lui, il refuse de démarrer et dit quoi installer (Claude Code 2.1.83 ou plus).
+    sandbox = { enabled: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false, failIfUnavailable: true };
+    // Les règles Read(.env)… ne protègent dans le sandbox que la racine du projet : un apps/web/.env restait lisible
+    // et modifiable par une commande. Les chemins en **/ couvrent tous les sous-dossiers. Pas d'allowRead pour les
+    // fichiers d'exemple : il pourrait rouvrir une zone que l'utilisateur a lui-même interdite. L'outil de lecture
+    // de Claude, lui, lit toujours .env.example (règle Read(!.env.example)).
+    if (c.secrets === "non") sandbox.filesystem = {
+      denyRead: ["**/.env", "**/.env.*", "**/*.pem", "**/*.key"],
+      denyWrite: ["**/.env", "**/.env.*", "**/*.pem", "**/*.key"],
+    };
+    verrous.push("Ton ordinateur enferme les programmes lancés par Claude : ils ne peuvent pas écrire hors du projet" + (c.secrets === "non" ? ", ni lire ou modifier tes fichiers .env, .pem et .key, dans aucun dossier du projet," : "") + " même par un chemin détourné. Si cette protection ne peut pas démarrer, Claude Code refuse de se lancer. Claude Code te demande avant chaque nouveau site internet (à partir de ta prochaine session).");
   }
   if (c.simple === "oui") consignes.push("Explique ce que tu fais avec des mots simples, sans jargon. Si un terme technique est indispensable, explique-le en une phrase. Dis-moi ce que chaque étape change concrètement pour moi.");
   consignes.push("Avant de me dire que c'est fini, vérifie que ça marche : lance l'appli ou les tests, et dis-moi ce que tu as vérifié.");
@@ -299,10 +309,35 @@ function preparer(P, choix, retirer = false) {
     if (R.block) s.permissions.blockReadsOutsideWorkingDirectories = true; else remettre("blockReadsOutsideWorkingDirectories", avant.block);
   }
   if (!Object.keys(s.permissions).length) delete s.permissions;
-  // La protection renforcée (sandbox) : on part toujours des réglages d'origine de l'utilisateur.
-  if (!retirer && R.sandbox) s.sandbox = { ...(avant.sandbox && typeof avant.sandbox === "object" ? avant.sandbox : {}), ...R.sandbox };
-  else if (avant.sandbox === null || avant.sandbox === undefined) delete s.sandbox;
-  else s.sandbox = avant.sandbox;
+  // La protection renforcée (sandbox) : on part des réglages actuels, pour garder ce que l'utilisateur a changé
+  // entre-temps. Les clés que gère startrun reprennent leur valeur d'origine, puis reçoivent celles du profil ;
+  // dans les listes de chemins, on ne retire que les entrées que startrun avait ajoutées.
+  const CLES_SANDBOX = ["enabled", "allowUnsandboxedCommands", "autoAllowBashIfSandboxed", "failIfUnavailable"];
+  const origine = avant.sandbox && typeof avant.sandbox === "object" ? avant.sandbox : {};
+  const sb = s.sandbox && typeof s.sandbox === "object" ? s.sandbox : {};
+  const anciensFs = (etat && etat.ajouteSandbox) || {};
+  const ajouteSandbox = {};
+  if (sb.filesystem && typeof sb.filesystem === "object") {
+    for (const [k, v] of Object.entries(anciensFs)) {
+      if (!Array.isArray(sb.filesystem[k])) continue;
+      sb.filesystem[k] = sb.filesystem[k].filter((x) => !v.includes(x));
+      if (!sb.filesystem[k].length) delete sb.filesystem[k];
+    }
+    if (!Object.keys(sb.filesystem).length) delete sb.filesystem;
+  }
+  for (const k of CLES_SANDBOX) { if (k in origine) sb[k] = origine[k]; else delete sb[k]; }
+  if (!retirer && R.sandbox) {
+    for (const k of CLES_SANDBOX) if (k in R.sandbox) sb[k] = R.sandbox[k];
+    if (R.sandbox.filesystem) {
+      sb.filesystem = sb.filesystem && typeof sb.filesystem === "object" ? sb.filesystem : {};
+      for (const [k, v] of Object.entries(R.sandbox.filesystem)) {
+        const liste = Array.isArray(sb.filesystem[k]) ? sb.filesystem[k] : [];
+        ajouteSandbox[k] = v.filter((x) => !liste.includes(x));
+        sb.filesystem[k] = [...liste, ...ajouteSandbox[k]];
+      }
+    }
+  }
+  if (Object.keys(sb).length || avant.sandbox) s.sandbox = sb; else delete s.sandbox;
   // Le garde (hook) : on retire l'ancien, on remet le nouveau s'il y a quelque chose à surveiller.
   const hooks = s.hooks && typeof s.hooks === "object" ? s.hooks : {};
   let pre = (Array.isArray(hooks.PreToolUse) ? hooks.PreToolUse : [])
@@ -338,7 +373,7 @@ function preparer(P, choix, retirer = false) {
 
   const nouvelEtat = retirer ? null : {
     version: VERSION, date: new Date().toISOString(), profil: profilDe(R.choix), choix: R.choix,
-    ajoute, garde: R.garde, avant, settings: P.settings,
+    ajoute, ajouteSandbox, garde: R.garde, avant, settings: P.settings,
   };
   const texteS = JSON.stringify(s, null, 2) + "\n";
   const fichiers = [];
