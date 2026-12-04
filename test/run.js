@@ -131,11 +131,10 @@ t("protection renforcée : activée et verrouillée sur Mac/Linux", () => {
   const p = projet();
   run(p, "--profil", "equilibre");
   assert.deepStrictEqual(settings(p).sandbox, {
-    enabled: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false,
+    enabled: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false, failIfUnavailable: true,
     filesystem: {
       denyRead: ["**/.env", "**/.env.*", "**/*.pem", "**/*.key"],
       denyWrite: ["**/.env", "**/.env.*", "**/*.pem", "**/*.key"],
-      allowRead: ["**/.env.example", "**/.env.sample", "**/.env.template"],
     },
   });
   run(p, "--profil", "autonome");
@@ -168,6 +167,20 @@ t("protection renforcée : les chemins interdits de l'utilisateur sont gardés, 
   assert.deepStrictEqual(settings(p).sandbox.filesystem.denyRead, ["~/.aws", "**/.env", "**/.env.*", "**/*.pem", "**/*.key"]);
   run(p, "--retirer");
   assert.deepStrictEqual(settings(p), avant);
+});
+t("protection renforcée : un réglage ajouté par l'utilisateur après startrun n'est jamais effacé", () => {
+  const p = projet();
+  run(p, "--profil", "equilibre");
+  const f = path.join(p, ".claude", "settings.local.json");
+  const s = settings(p);
+  s.sandbox.filesystem.denyRead.push("secrets/**");
+  s.sandbox.network = { allowedDomains: ["example.com"] };
+  fs.writeFileSync(f, JSON.stringify(s, null, 2));
+  run(p, "--profil", "prudent");
+  assert.ok(settings(p).sandbox.filesystem.denyRead.includes("secrets/**"));
+  assert.deepStrictEqual(settings(p).sandbox.network, { allowedDomains: ["example.com"] });
+  run(p, "--retirer");
+  assert.deepStrictEqual(settings(p).sandbox, { filesystem: { denyRead: ["secrets/**"] }, network: { allowedDomains: ["example.com"] } });
 });
 t("conseil clés de test présent dans les consignes", () => {
   const p = projet();

@@ -100,7 +100,7 @@ function vueChoix() {
     });
     if (q.id === "sauvegardes" && !D.git) h += '<p class="note">Ton projet n\'utilise pas encore git. Si tu choisis « Oui », Claude te proposera de le mettre en place.</p>';
     if (q.id === "sandbox" && !D.sandboxDispo) h += '<p class="note"><b>Pas disponible sur ton ordinateur :</b> sous Windows classique, Claude Code ne sait pas encore enfermer les programmes. Les autres réglages te protègent quand même. (Si tu utilises WSL2, lance startrun depuis WSL2.)</p>';
-    else if (q.id === "sandbox" && D.sandboxManque.length) h += '<p class="note"><b>Il manque ' + (D.sandboxManque.length > 1 ? "deux petits outils" : "un petit outil") + ' sur ton ordinateur</b> pour que cette protection fonctionne. Sans ' + (D.sandboxManque.length > 1 ? "eux" : "lui") + ', Claude Code travaille sans elle. Pour les installer : <code>sudo apt install ' + esc(D.sandboxManque.map(function (m) { return m === "bwrap" ? "bubblewrap" : m; }).join(" ")) + '</code></p>';
+    else if (q.id === "sandbox" && D.sandboxManque.length) h += '<p class="note"><b>Il manque ' + (D.sandboxManque.length > 1 ? "deux petits outils" : "un petit outil") + ' sur ton ordinateur</b> pour que cette protection fonctionne. Sans ' + (D.sandboxManque.length > 1 ? "eux" : "lui") + ', Claude Code refusera de démarrer dans ce projet. Pour les installer : <code>sudo apt install ' + esc(D.sandboxManque.map(function (m) { return m === "bwrap" ? "bubblewrap" : m; }).join(" ")) + '</code></p>';
     if (q.note && !(q.id === "sandbox" && !D.sandboxDispo)) h += '<p class="note">' + esc(q.note) + "</p>";
     h += "</section>";
   });
